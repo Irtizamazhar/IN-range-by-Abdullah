@@ -17,10 +17,10 @@ runInNewContext(fs.readFileSync(require.resolve("next/dist/compiled/react-dom/cj
   console, TextEncoder, ReadableStream, setTimeout, clearTimeout, queueMicrotask,
 });
 const { renderToReadableStream } = serverExports;
-const url = "/branding/hero/joro-premium-hero-bg.png";
+const url = "/images/hero/hero1.png";
 const image = require("next/image");
-const sizes = "(max-width: 639px) calc(100vw - 24px), (max-width: 1328px) calc(100vw - 48px), 1280px";
-const expected = image.getImageProps({ src: url, alt: "", fill: true, sizes, priority: true }).props;
+const sizes = "(min-width: 1024px) 100vw, (min-width: 768px) 150vw, (min-width: 455px) 900px, (min-width: 364px) 198vw, 720px";
+const expected = image.getImageProps({ src: url, alt: "", fill: true, sizes, quality: 90, priority: true }).props;
 
 function component() {
   const exports: Record<string, () => null> = {};
@@ -30,7 +30,7 @@ function component() {
   runInNewContext(code, { exports, require: (name: string) => {
     if (name === "react-dom") return ReactDOM;
     if (name === "next/image") return image;
-    if (name === "@/lib/hero-image") return { heroBackground: url, heroBackgroundSizes: sizes };
+    if (name === "@/lib/hero-image") return { heroBackground: url, heroBackgroundSizes: sizes, heroImageQuality: 90 };
     throw new Error("Unexpected import");
   } });
   return exports.HomeHeroPreload;
@@ -67,7 +67,9 @@ test("unrelated render has no hero hint; displayed image shares the responsive p
   const css = fs.readFileSync("app/globals.css", "utf8");
   assert.equal(css.includes(`url("${url}")`), false, "Do not download the original PNG alongside optimized variants");
   const hero = fs.readFileSync("components/user/HeroSection.tsx", "utf8");
-  assert.match(hero, /src=\{heroBackground\} alt="" fill priority sizes=\{heroBackgroundSizes\}/);
+  assert.match(hero, /image: heroBackground/);
+  assert.match(hero, /src=\{slide.image\} alt="" fill priority=\{index === 0\}/);
+  assert.match(hero, /quality=\{heroImageQuality\}/);
   const page = fs.readFileSync("app/(user)/page.tsx", "utf8");
   assert.match(page, /<HomeHeroPreload\s*\/>/);
   assert.ok(!fs.readFileSync("app/layout.tsx", "utf8").includes("HomeHeroPreload"));

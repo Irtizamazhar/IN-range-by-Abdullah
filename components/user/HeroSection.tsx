@@ -1,107 +1,96 @@
+"use client";
 
 import Image from "next/image";
-import { heroBackground, heroBackgroundSizes } from "@/lib/hero-image";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { heroBackground, heroBackgroundSizes, heroImageQuality } from "@/lib/hero-image";
 import { PostWantButton } from "@/components/user/PostWantButton";
 import Link from "@/components/ui/LoadingLink";
-import { HeroHeadline } from "./HeroHeadline";
 import styles from "./HeroSection.module.css";
-import {
-  ArrowRight,
-  Megaphone,
-  ShoppingBag,
-  Store,
-} from "lucide-react";
 
-export function HeroSection({
-  sellNowHref,
-}: {
-  sellNowHref: string;
-}) {
-  return (
-    <section className={`${styles.section} relative isolate overflow-hidden`}>
-      <div className={`${styles.card} joro-v4-hero relative isolate mx-auto max-w-site overflow-hidden text-white`}>
-      <div className={styles.background} aria-hidden="true">
-        <Image src={heroBackground} alt="" fill priority sizes={heroBackgroundSizes} className={styles.backgroundImage} />
-        <div className={styles.backgroundShade} />
+const SLIDES = [
+  { image: heroBackground, lines: ["FIND IT.", "REQUEST IT.", "JORO IT."], description: "Discover products, explore new styles, and shop your way on JORO.", primary: "Explore Products", secondary: "Request a Post" },
+  { image: "/images/hero/hero2.png", lines: ["CAN'T FIND IT?", "REQUEST A POST."], description: "Tell sellers what you're looking for and discover available offers.", primary: "Request a Post", secondary: "Explore Products" },
+  { image: "/images/hero/hero3.png", lines: ["YOUR BUSINESS.", "YOUR MARKETPLACE."], description: "Showcase your products and reach more customers across Pakistan.", primary: "Sell on JORO", secondary: "Explore Products" },
+] as const;
+const DURATION = 5000;
+
+export function HeroSection({ sellNowHref }: { sellNowHref: string }) {
+  const [active, setActive] = useState(0), [cycle, setCycle] = useState(0);
+  const [mounted, setMounted] = useState<Set<number>>(() => new Set([0]));
+  const [readyVersion, setReadyVersion] = useState(0), [waiting, setWaiting] = useState(false);
+  const [playing, setPlaying] = useState(false), [hovered, setHovered] = useState(false), [focused, setFocused] = useState(false), [hidden, setHidden] = useState(false);
+  const [status, setStatus] = useState("");
+  const current = useRef(0), pending = useRef<number | null>(null), ready = useRef(new Set<number>()), failed = useRef(new Set<number>());
+  const clock = useRef({ cycle: -1, remaining: DURATION });
+  const running = playing && !hovered && !focused && !hidden && !waiting;
+
+  const activate = useCallback((index: number) => {
+    current.current = index; pending.current = null;
+    setActive(index); setWaiting(false); setCycle(value => value + 1); setStatus("");
+  }, []);
+  const select = useCallback((index: number) => {
+    const target = (index + SLIDES.length) % SLIDES.length;
+    if (failed.current.has(target)) { setStatus("This banner could not load. The shopping links are still available."); setPlaying(false); return; }
+    if (ready.current.has(target)) activate(target);
+    else { pending.current = target; setWaiting(true); setMounted(previous => new Set([...Array.from(previous), target])); }
+  }, [activate]);
+
+  useEffect(() => {
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPlaying(!motion.matches); setHidden(document.hidden);
+    const changeMotion = () => setPlaying(!motion.matches);
+    const visibility = () => setHidden(document.hidden);
+    motion.addEventListener("change", changeMotion); document.addEventListener("visibilitychange", visibility);
+    return () => { motion.removeEventListener("change", changeMotion); document.removeEventListener("visibilitychange", visibility); };
+  }, []);
+
+  useEffect(() => {
+    if (clock.current.cycle !== cycle) clock.current = { cycle, remaining: DURATION };
+    if (!running) return;
+    const tick = clock.current, started = performance.now();
+    const timer = window.setTimeout(() => select(current.current + 1), tick.remaining);
+    return () => { window.clearTimeout(timer); tick.remaining = Math.max(0, tick.remaining - (performance.now() - started)); };
+  }, [running, cycle, select]);
+
+  // Stage only the next photo after the current one has decoded. Never prioritize all slides.
+  useEffect(() => {
+    if (!playing || !ready.current.has(active)) return;
+    const timer = window.setTimeout(() => setMounted(previous => new Set([...Array.from(previous), (active + 1) % SLIDES.length])), 700);
+    return () => window.clearTimeout(timer);
+  }, [active, playing, readyVersion]);
+
+  function imageReady(index: number) {
+    ready.current.add(index); setReadyVersion(value => value + 1);
+    if (pending.current === index) activate(index);
+  }
+  function imageFailed(index: number) {
+    failed.current.add(index);
+    if (index === current.current || pending.current === index) { pending.current = null; setWaiting(false); setPlaying(false); setStatus("This banner could not load. The shopping links are still available."); }
+  }
+  function action(label: string, primary: boolean, selected: boolean) {
+    const className = `${styles.action} ${primary ? styles.primaryAction : styles.secondaryAction}`;
+    return label === "Request a Post" ? <PostWantButton tabIndex={selected ? 0 : -1} className={className}>{label}<ArrowRight aria-hidden="true" /></PostWantButton> : <Link href={label === "Sell on JORO" ? sellNowHref : "/products"} tabIndex={selected ? 0 : -1} className={className}>{label}<ArrowRight aria-hidden="true" /></Link>;
+  }
+
+  return <section aria-label="JORO highlights" aria-roledescription="carousel" className={styles.section}
+    onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }} onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}
+    onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+    <div className={`${styles.card} joro-v4-hero`} data-hero-active={active + 1} data-hero-running={running}>
+      <div className={styles.stage} aria-live={running ? "off" : "polite"}>
+        {SLIDES.map((slide, index) => {
+          const selected = index === active, Heading = selected ? "h1" : "h2";
+          return <article key={slide.image} data-hero-slide={index + 1} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${SLIDES.length}`} aria-hidden={!selected} className={`${styles.slide} ${selected ? styles.active : ""}`}>
+            <div className={styles.photo} aria-hidden="true">{mounted.has(index) && <Image src={slide.image} alt="" fill priority={index === 0} loading={index === 0 ? undefined : "lazy"} quality={heroImageQuality} sizes={heroBackgroundSizes} className={styles.image} onLoad={() => imageReady(index)} onError={() => imageFailed(index)} />}</div>
+            <div className={styles.copy}>
+              <Heading className={`${styles.heading} ${index > 0 ? styles.compactHeading : ""}`}>{slide.lines.map((line, lineIndex) => <span key={line} className={lineIndex === slide.lines.length - 1 ? styles.accent : undefined}>{line}</span>)}</Heading>
+              <p className={styles.description}>{slide.description}</p>
+              <div className={styles.actions}>{action(slide.primary, true, selected)}{action(slide.secondary, false, selected)}</div>
+            </div>
+          </article>;
+        })}
       </div>
-      <div className="joro-v4-grid pointer-events-none absolute inset-0" />
-      <div className="joro-v4-glow pointer-events-none absolute inset-0" />
-
-      <div className={`${styles.layout} relative mx-auto grid min-h-[400px] items-center gap-4 px-4 pb-5 pt-5 sm:px-6 lg:grid-cols-[0.92fr_1.08fr]`}>
-
-        {/* LEFT CONTENT — UNCHANGED */}
-        <div className={`${styles.copy} relative z-20 self-start`}>
-
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-primary/30 bg-brand-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-brand-primary backdrop-blur-md sm:text-[12px]">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand-primary shadow-[0_0_12px_rgba(183,227,58,.9)]" />
-            Pakistan ka apna marketplace
-          </div>
-
-          <HeroHeadline />
-
-          <h2 className={`${styles.subheading} mt-2 text-[24px] font-black leading-tight tracking-[-0.045em] text-white sm:text-[29px]`}>
-            Na Mile?{" "}
-            <span className="text-brand-primary">
-              Request a Want
-            </span>
-          </h2>
-
-          <p className={`${styles.description} mt-3 max-w-[520px] text-[14px] font-medium leading-6 text-white/75 sm:text-[15px] sm:leading-6`}>
-            Products dekho, seller se connect ho aur asaani se order karo.
-          </p>
-
-          <div className={`${styles.actions} mt-5 flex flex-wrap gap-2.5`}>
-            <Link
-              href="/products"
-              className={`${styles.primaryAction} group inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-primary px-5 text-[13px] font-black text-brand-dark shadow-lg transition duration-300 hover:-translate-y-0.5 hover:shadow-xl`}
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Shop Karo
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            </Link>
-
-            <PostWantButton
-              className={`${styles.secondaryAction} group inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/40 bg-transparent px-5 text-[13px] font-black text-white transition duration-300 hover:-translate-y-0.5 hover:bg-white/10`}
-            >
-              <Megaphone className="h-4 w-4" />
-              Request a Want
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            </PostWantButton>
-
-            <Link
-              href={sellNowHref}
-              className={`${styles.tertiaryAction} group inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/[0.06] px-5 text-[13px] font-black text-white backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-brand-primary/50 hover:bg-white/[0.1]`}
-            >
-              <Store className="h-4 w-4" />
-              Seller Bano
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
-            </Link>
-          </div>
-
-        </div>
-
-        {/* RIGHT VISUAL — JORO CONNECT IMAGE */}
-        <div className={`${styles.visual} relative mx-auto flex h-[220px] w-full max-w-[680px] items-center justify-center sm:h-[300px] lg:h-[350px]`}>
-
-          <div
-            className="pointer-events-none absolute inset-x-[8%] top-[14%] h-[70%] rounded-full bg-emerald-400/10 blur-3xl"
-            aria-hidden="true"
-          />
-
-          <div className="relative z-10 w-full overflow-hidden rounded-[18px] border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.32)]">
-            <Image
-              src="/branding/hero/men.png"
-              alt="JORO Wants marketplace: customer requests, joining a request, vendor offers and private offers"
-              width={1200}
-              height={600}
-              sizes="(max-width: 639px) calc(100vw - 66px), (max-width: 1023px) calc(100vw - 100px), (max-width: 1328px) 50vw, 640px"
-              className="block h-auto w-full object-contain"
-              priority
-            />
-          </div>
-        </div>
-      </div>
-      </div>
-    </section>
-  );
+      <p role="status" className="sr-only">{status || (waiting ? "Loading the next banner" : "")}</p>
+    </div>
+  </section>;
 }

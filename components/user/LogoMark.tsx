@@ -26,7 +26,7 @@ export function LogoMark({
     >
       <Image
         src={inverse ? inverseLogo : brandLogo}
-        alt="JORO.pk — Jo Chahiye, Yahin Mile!"
+        alt="JORO.pk"
         sizes={inverse ? "(max-width: 639px) 150px, 176px" : compact ? "(max-width: 639px) 106px, 116px" : "(max-width: 639px) 118px, 164px"}
         priority={priority}
         className={styles.image}

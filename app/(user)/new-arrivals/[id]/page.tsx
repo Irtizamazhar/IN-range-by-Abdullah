@@ -13,7 +13,7 @@ const legacyProduct = cache(async (id: string) => {
 });
 export async function generateMetadata({ params }: { params: { id: string } }) {
   const product = await legacyProduct(params.id); if (!product) notFound();
-  return pageMetadata(product.name, product.description, productPath(product), serializeProduct(product).images[0]);
+  return pageMetadata(product.name, product.description, productPath(product), serializeProduct(product).images[0], false, [product.name, product.category].filter(Boolean).join(" — "));
 }
 export default async function NewArrivalPage({ params, searchParams }: { params: { id: string }; searchParams?: Record<string, string | string[] | undefined> }) {
   const product = await legacyProduct(params.id);

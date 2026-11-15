@@ -9,6 +9,13 @@ const products = Array.from({ length: 20 }, (_, i) => ({ id: `seo-p-${String(i +
   category: 'Phones', categoryRecordId: 'seo-category', price: 1200.5 + i, stock: i === 0 ? 0 : 4, originalPrice: null, discountPercent: 0, warrantyMonths: null, variants: [],
   listingImageUrls: ['/icon.png'], isActive: true, createdAt: date, updatedAt: date, productImages: [], vendorPublication: i === 0 ? publication : null,
   legacyNewArrivalId: i === 0 ? 1 : null, isFeatured: false, _count: {} }));
+// Opt-in, read-only rendering cases; never imported by application code.
+if (process.env?.JORO_FIXTURE_DESCRIPTION_CASES === 'true') {
+  products[0].description = '<p>Vendor-provided cotton shirts with button fronts and long sleeves.</p><p>Available details describe the material, sizing and care instructions supplied by the seller. Vendor content remains intact.</p>';
+  products[0].listingImageUrls = ['/icon.png', '/logo.png'];
+  products[1].description = 'Vendor short description.';
+  products[2].description = '<p> </p>';
+}
 products.push({ ...products[0], id: 'inactive-product', isActive: false }, { ...products[0], id: 'unapproved-product', vendorPublication: { ...publication, vendor: { ...vendor, status: 'pending' } } });
 const category = { id: 'seo-category', name: 'Phones', slug: 'phones', image: '/icon.png', isActive: true, createdAt: date, updatedAt: date, products, sortOrder: 0, showOnHome: true, legacyId: 1 };
 const extraCategories = Array.from({ length: process.env?.JORO_FIXTURE_TEN_CATEGORIES === 'true' ? 9 : 6 }, (_, i) => {
@@ -37,7 +44,7 @@ if (process.env?.JORO_FIXTURE_CAMPAIGNS === 'true') products.find(product => pro
 const tables = {
   homepagePromotion: process.env?.JORO_FIXTURE_CAMPAIGNS === 'true' ? [
     { id: 'fixture-strip', title: 'Fixture catalog', subtitle: '', href: '/products', image: null, placement: 'STRIP', enabled: true, position: 0, startAt: null, endAt: null },
-    { id: 'fixture-banner', title: 'Fixture product collection', subtitle: 'Local verification data', href: '/products/fixture-phone-1', image: null, placement: 'BANNER', enabled: true, position: 1, startAt: null, endAt: null },
+    { id: 'fixture-banner', title: 'Fixture product collection', subtitle: 'Local verification data', href: '/products/fixture-phone-1', image: process.env?.JORO_FIXTURE_DESCRIPTION_CASES === 'true' ? '/icon.png' : null, placement: 'BANNER', enabled: true, position: 1, startAt: null, endAt: null },
   ] : [],
   product: products, category: [category, ...extraCategories, ...categoryCases], vendor: [vendor, { ...vendor, id: 'pending-store', storeSlug: 'pending-store', status: 'pending' }], vendorProduct: [publication],
   serviceOffering: [service, { ...service, id: 'pending-service', moderationStatus: 'PENDING_APPROVAL' }],

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import { pageMetadata, productSchema, breadcrumbs, jsonLd, publicImageUrl, organizationSchema } from "../lib/seo";
+import { pageMetadata, productSchema, breadcrumbs, jsonLd, publicImageUrl, organizationSchema, metaDescription } from "../lib/seo";
 import { shouldNoindex, ROBOTS_DISALLOW } from "../lib/seo-policy";
 import { indexableProductWhere, indexableServiceWhere, indexableWantWhere, indexableStoreWhere } from "../lib/seo-data";
 
@@ -30,6 +30,45 @@ test("public metadata uses HTTPS apex canonicals and correct sharing data withou
   assert.equal(publicImageUrl("https://user:secret@example.test/a.png"), undefined);
   assert.equal(publicImageUrl("/api/order-payment-staging/private"), undefined);
   assert.equal(publicImageUrl("/api/image/public"), "https://joro.pk/api/image/public");
+});
+
+test("metadata summaries keep whole words within 155 characters without padding short vendor copy", () => {
+  const source = "Vendor-provided cotton shirts with button fronts and long sleeves. Available details describe the material, sizing and care instructions supplied by the seller. Further vendor details remain on the product page.";
+  const result = metaDescription(source);
+  assert.ok(Array.from(result).length >= 140 && Array.from(result).length <= 155);
+  assert.ok(source.startsWith(result.replace(/…$/, "")));
+  const prefix = result.replace(/…$/, "");
+  assert.ok(/\s|$/.test(source.slice(prefix.length, prefix.length + 1)));
+  assert.equal(metaDescription("Cotton shirt."), "Cotton shirt.");
+  assert.equal(metaDescription("UnbrokenIdentifier".repeat(30)), "");
+  assert.equal(metaDescription("Vendor ".repeat(20) + "A".repeat(14) + ".suffix"), "Vendor ".repeat(20).trimEnd() + "…");
+});
+
+test("metadata strips markup, preserves decoded text, and removes non-content scripts", () => {
+  assert.equal(metaDescription('<p>Vendor &amp; partner</p><p>Size&nbsp;guide &#8212; cotton.</p><script>invented()</script>'), "Vendor & partner Size guide — cotton.");
+  assert.equal(metaDescription("<p>Less than &lt;5 kg; original &quot;small&quot; size.</p>"), 'Less than <5 kg; original "small" size.');
+  assert.equal(metaDescription("<style>p { color: red }</style>"), "");
+});
+
+test("metadata uses verified fallback fields for empty vendor content and keeps all sharing summaries consistent", () => {
+  const source = Object.freeze({ id:"real-id",slug:"real-slug",name:"Verified product",description:"<p> </p>",category:"Verified category",price:123,stock:2,images:[] });
+  const before = JSON.stringify(source);
+  const metadata = pageMetadata(source.name, source.description, "/products/real-slug", null, false, `${source.name} — ${source.category}`);
+  assert.equal(metadata.description,"Verified product — Verified category");
+  assert.equal(metadata.openGraph?.description,metadata.description);assert.equal(metadata.twitter?.description,metadata.description);
+  assert.equal(metadata.alternates?.canonical,"https://joro.pk/products/real-slug");
+  assert.equal(JSON.stringify(source),before);
+  const schema=productSchema(source);
+  assert.equal(schema.description,"");
+  assert.equal(schema.name,source.name);assert.equal(schema.offers?.price,123);assert.equal(schema.url,"https://joro.pk/products/real-slug");
+});
+
+test("complete sentences near the target survive without an ellipsis and unicode stays intact", () => {
+  const sentence = "Vendor details ".repeat(10).trim() + ".";
+  const selected = metaDescription(sentence + " Additional vendor text follows.");
+  assert.equal(selected,sentence);
+  const unicode=metaDescription(("اصل تفصیل کپڑا سائز 🟢 ").repeat(20));
+  assert.ok(Array.from(unicode).length<=155);assert.ok(!unicode.includes("\uFFFD"));
 });
 
 test("private/search/filter URLs are noindex; public pagination stays independently indexable", () => {

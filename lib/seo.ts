@@ -1,5 +1,6 @@
 import { productPath } from "@/lib/catalog-urls";
 import type { Metadata } from "next";
+import sanitizeHtml from "sanitize-html";
 
 export const SITE_URL = "https://joro.pk";
 export const HOME_TITLE = "JORO.PK | Online Shopping, Services & Wants in Pakistan";
@@ -7,6 +8,22 @@ export const HOME_DESCRIPTION = "Shop products, explore services and post your W
 export const absoluteUrl = (pathname: string) => new URL(pathname, SITE_URL).href;
 export function seoText(value: string | null | undefined, limit = 160) {
   return (value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
+}
+/** Display-only summaries. Keep seoText separate so existing JSON-LD is unchanged. */
+export function metaDescription(value: string | null | undefined): string {
+  const text = sanitizeHtml((value || "").replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|section|article|tr|td)\b[^>]*>/gi, " "), { allowedTags: [], allowedAttributes: {} })
+    .replace(/&(amp|lt|gt|quot|apos);/g, (_, key: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[key] || "")
+    .replace(/\s+/g, " ").trim();
+  const points = Array.from(text);
+  if (points.length <= 155) return text;
+  const window = points.slice(0, 155).join("");
+  // Prefer a complete sentence near the target, otherwise a complete word + ellipsis.
+  const sentence = Array.from(points.slice(0, 156).join("").matchAll(/[.!?۔](?=\s|$)/g)).filter(match => match.index! < window.length).at(-1);
+  if (sentence && Array.from(window.slice(0, sentence.index! + 1)).length >= 140) return window.slice(0, sentence.index! + 1);
+  const prefix = points.slice(0, 154).join("");
+  const boundary = prefix.search(/\s+\S*$/);
+  // An oversized identifier cannot be safely shortened; let callers use verified fallback fields.
+  return boundary > 0 ? `${prefix.slice(0, boundary).trimEnd()}…` : "";
 }
 export function publicImageUrl(value?: string | null): string | undefined {
   if (!value) return undefined;
@@ -18,15 +35,15 @@ export function publicImageUrl(value?: string | null): string | undefined {
     return url.href;
   } catch { return undefined; }
 }
-export function pageMetadata(title: string, description: string, pathname: string, image?: string | null, noindex = false): Metadata {
+export function pageMetadata(title: string, description: string, pathname: string, image?: string | null, noindex = false, descriptionFallback?: string): Metadata {
   const fullTitle = title === HOME_TITLE ? title : `${seoText(title, 120)} | JORO.PK`;
-  const summary = seoText(description, 170) || HOME_DESCRIPTION;
+  const summary = metaDescription(description) || metaDescription(descriptionFallback) || HOME_DESCRIPTION;
   const photo = publicImageUrl(image);
   return {
     title: { absolute: fullTitle }, description: summary,
     alternates: { canonical: absoluteUrl(pathname) },
     ...(noindex ? { robots: { index: false, follow: true } } : {}),
-    openGraph: { type: "website", siteName: "JORO.PK", locale: "en_PK", title: fullTitle, description: summary, url: absoluteUrl(pathname), images: [{ url: photo || `${SITE_URL}/icon.png`, alt: title }] },
+    openGraph: { type: "website", siteName: "JORO.PK", locale: "en_PK", title: fullTitle, description: summary, url: absoluteUrl(pathname), images: [{ url: photo || `${SITE_URL}/icon.png`, alt: photo ? title : "JORO.pk" }] },
     twitter: { card: photo ? "summary_large_image" : "summary", title: fullTitle, description: summary, images: [photo || `${SITE_URL}/icon.png`] },
   };
 }

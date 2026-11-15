@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: PageProps) {
   const product = await seoProduct(params.id);
   if (!product) notFound();
   const item = serializeProduct(product);
-  return pageMetadata(product.name, product.description || `Explore ${product.name} in ${product.category} on JORO.PK. View actual pricing and availability.`, productPath(product), item.images[0]);
+  return pageMetadata(product.name, product.description, productPath(product), item.images[0], false, [product.name, product.category].filter(Boolean).join(" — "));
 }
 
 export default async function ProductDetailPage({ params, searchParams }: PageProps) {

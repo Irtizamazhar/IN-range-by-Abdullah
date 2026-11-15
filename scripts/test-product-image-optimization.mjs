@@ -35,7 +35,7 @@ await fs.mkdir(path.dirname(originalPath), { recursive: true });
 await fs.mkdir(path.join(storage, 'vendor-products/vendor-fixture'), { recursive: true });
 await fs.writeFile(originalPath, original, { flag: 'wx' });
 await fs.writeFile(path.join(storage, secondUrl.slice(9)), second, { flag: 'wx' });
-await fs.cp(path.join(cache, 'joro-seo-build'), path.join(release, '.next'), { recursive: true, filter: source => path.basename(source) !== 'cache' });
+await fs.cp(process.env.JORO_IMAGE_TEST_BUILD || path.join(cache, 'joro-seo-build'), path.join(release, '.next'), { recursive: true, filter: source => path.basename(source) !== 'cache' });
 for (const name of ['next.config.mjs', 'package.json']) await fs.copyFile(path.join(root, name), path.join(release, name));
 await fs.cp(path.join(root, 'public'), path.join(release, 'public'), { recursive: true, filter: source => path.basename(source) !== 'uploads' });
 await fs.symlink(path.join(root, 'node_modules'), path.join(release, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -131,7 +131,7 @@ try {
     const main = page.getByRole('region', { name: 'Product images' }).locator('img[fetchpriority="high"]');
     await main.waitFor(); await page.waitForFunction(() => document.querySelector('img[fetchpriority="high"][alt="Fixture phone 1"]')?.naturalWidth > 0);
     assert.match(await main.getAttribute('src'), /\/_next\/image\?/);
-    await page.getByRole('button', { name: 'Show image 2', exact: true }).click();
+    await page.getByRole('button', { name: 'Show Fixture phone 1, image 2', exact: true }).click();
     assert.ok((await main.getAttribute('src')).includes('fixture-second'));
     await main.click(); const dialog = page.getByRole('dialog', { name: 'Fixture phone 1 images' }); await dialog.waitFor();
     await dialog.getByRole('button', { name: 'Previous image', exact: true }).click();

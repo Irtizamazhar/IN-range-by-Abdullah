@@ -285,7 +285,7 @@ function ImageViewer({
               key={`${im}-${i}`}
               type="button"
               onClick={() => onIndex(i)}
-              aria-label={`Show image ${i + 1}`}
+              aria-label={`Show ${name}, image ${i + 1}`}
               aria-current={i === index}
               className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-md border-2 bg-white/5 ${
                 i === index ? "border-[#A8E52E]" : "border-transparent opacity-70 hover:opacity-100"
@@ -578,7 +578,7 @@ export function ProductDetailClient({
                       key={`${im}-${i}`}
                       type="button"
                       onClick={() => setIdx(i)}
-                      aria-label={`Show image ${i + 1}`}
+                      aria-label={`Show ${product.name}, image ${i + 1}`}
                       aria-current={idx === i}
                       className={`relative aspect-square w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-[#F3F4F1] transition-colors sm:w-full ${
                         i >= railShown ? "sm:hidden" : ""
@@ -1034,12 +1034,12 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   onClick={() => { setIdx(product.images.indexOf(supportingImage)); setViewerOpen(true); }}
-                  aria-label="View product image full screen"
+                  aria-label={`View ${product.name} full screen`}
                   className="relative aspect-[4/3] w-full min-w-0 overflow-hidden rounded-xl bg-[#F3F4F1] sm:aspect-auto sm:min-h-[200px] sm:self-stretch"
                 >
                   <Image
                     src={supportingImage}
-                    alt=""
+                    alt={product.name}
                     fill
                     unoptimized={shouldUnoptimizeProductImage(supportingImage)}
                     className="object-cover"

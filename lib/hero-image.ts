@@ -1,5 +1,4 @@
-import background from "@/public/branding/hero/joro-premium-hero-bg.png";
-
 // One responsive source for both the early shell hint and the displayed background.
-export const heroBackground = background;
-export const heroBackgroundSizes = "(max-width: 639px) calc(100vw - 24px), (max-width: 1328px) calc(100vw - 48px), 1280px";
+export const heroBackground = "/images/hero/hero1.png";
+export const heroBackgroundSizes = "(min-width: 1024px) 100vw, (min-width: 768px) 150vw, (min-width: 455px) 900px, (min-width: 364px) 198vw, 720px";
+export const heroImageQuality = 90;
