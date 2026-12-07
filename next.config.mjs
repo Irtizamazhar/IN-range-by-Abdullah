@@ -47,6 +47,8 @@ const nextConfig = {
     return { beforeFiles: [{ source: "/uploads/:path*", destination: "/api/uploads/:path*" }] };
   },
   images: {
+    // Keep optimized images for a day; upstream /uploads and /public send max-age=0, which otherwise means re-encoding every 60 s.
+    minimumCacheTTL: 86400,
     remotePatterns: [
       {
         protocol: "https",
